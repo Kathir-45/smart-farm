@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Farm Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body class="dark">
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <h1>Real-Time Sensor Dashboard</h1>
+            <div class="header-controls">
+                <button id="modeToggle" class="badge badge-yellow">🎮 Demo</button>
+                <span id="statusBadge" class="badge badge-green">Connected</span>
+                <span id="lastUpdated" class="text-muted">Last updated: --</span>
+                <button id="themeToggle" class="badge">Dark Mode</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Sensor Cards -->
+        <div class="grid grid-4">
+            <div class="card sensor-card" id="tempCard">
+                <div class="sensor-icon">🌡️</div>
+                <div class="sensor-info">
+                    <div class="sensor-label">Temperature</div>
+                    <div class="sensor-value" id="tempValue">--</div>
+                    <div class="sensor-unit">°C</div>
+                    <div class="sensor-trend" id="tempTrend">--</div>
+                </div>
+            </div>
+            
+            <div class="card sensor-card" id="humidityCard">
+                <div class="sensor-icon">💧</div>
+                <div class="sensor-info">
+                    <div class="sensor-label">Humidity</div>
+                    <div class="sensor-value" id="humidityValue">--</div>
+                    <div class="sensor-unit">%</div>
+                    <div class="sensor-trend" id="humidityTrend">--</div>
+                </div>
+            </div>
+            
+            <div class="card sensor-card" id="moistureCard">
+                <div class="sensor-icon">🌱</div>
+                <div class="sensor-info">
+                    <div class="sensor-label">Soil Moisture</div>
+                    <div class="sensor-value" id="moistureValue">--</div>
+                    <div class="sensor-unit">%</div>
+                    <div class="sensor-trend" id="moistureTrend">--</div>
+                </div>
+            </div>
+            
+            <div class="card sensor-card" id="gasCard">
+                <div class="sensor-icon">💨</div>
+                <div class="sensor-info">
+                    <div class="sensor-label">Gas Level</div>
+                    <div class="sensor-value" id="gasValue">--</div>
+                    <div class="sensor-unit">ppm</div>
+                    <div class="sensor-trend" id="gasTrend">--</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="card">
+            <div class="chart-controls">
+                <span>Series:</span>
+                <button class="badge badge-green" onclick="toggleSeries('temp')">Temperature ON</button>
+                <button class="badge badge-green" onclick="toggleSeries('humidity')">Humidity ON</button>
+                <button class="badge badge-green" onclick="toggleSeries('moisture')">Moisture ON</button>
+                <button class="badge badge-green" onclick="toggleSeries('gas')">Gas ON</button>
+            </div>
+            <canvas id="sensorChart"></canvas>
+        </div>
+
+        <!-- Pump Control -->
+        <div class="grid grid-3">
+            <div class="card">
+                <h3>💧 Pump Control</h3>
+                <div class="pump-controls">
+                    <button id="pumpBtn" class="btn btn-primary" onclick="togglePump()">
+                        Turn ON
+                    </button>
+                    <div class="pump-status" id="pumpStatus">
+                        Status: <span class="badge badge-red">OFF</span>
+                    </div>
+                </div>
+                
+                <div class="automation-section">
+                    <h4>⚙️ Auto-Watering</h4>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="autoEnabled" onchange="updateAutomation()">
+                        <span>Enable Automation</span>
+                    </label>
+                    <div class="automation-inputs">
+                        <div>
+                            <label>Low Threshold:</label>
+                            <input type="number" id="autoLow" value="25" onchange="updateAutomation()">
+                        </div>
+                        <div>
+                            <label>High Threshold:</label>
+                            <input type="number" id="autoHigh" value="40" onchange="updateAutomation()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI What-if Analysis -->
+        <div class="card">
+            <div class="card-header">
+                <span class="sparkle-icon">✨</span>
+                <h2>AI What-if Analysis</h2>
+                <span class="badge badge-purple">Powered by Gemini</span>
+            </div>
+            
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('ask')">💡 Ask Question</button>
+                <button class="tab" onclick="switchTab('predict')">🔮 Predict Future</button>
+                <button class="tab" onclick="switchTab('scenario')">🧪 Scenario</button>
+                <button class="tab" onclick="switchTab('optimize')">⚡ Optimize</button>
+            </div>
+            
+            <div id="askTab" class="tab-content active">
+                <textarea id="questionInput" placeholder="e.g., What would happen if I water the plants twice daily?" rows="3"></textarea>
+                <div class="example-questions">
+                    <div class="text-muted">💡 Example questions:</div>
+                    <button class="example-btn" onclick="setQuestion('What would happen if I water the plants twice daily?')">• What would happen if I water twice daily?</button>
+                    <button class="example-btn" onclick="setQuestion('Why is my soil moisture decreasing?')">• Why is my soil moisture decreasing?</button>
+                    <button class="example-btn" onclick="setQuestion('How can I reduce temperature fluctuations?')">• How can I reduce temperature fluctuations?</button>
+                </div>
+                <button class="btn btn-gradient" onclick="askQuestion()">✨ Analyze with AI</button>
+            </div>
+            
+            <div id="predictTab" class="tab-content">
+                <div class="form-grid">
+                    <div>
+                        <label>Metric to Predict:</label>
+                        <select id="predictMetric">
+                            <option value="moisturePct">Soil Moisture</option>
+                            <option value="temperatureC">Temperature</option>
+                            <option value="humidityPct">Humidity</option>
+                            <option value="gasPpm">Gas Level</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Hours Ahead:</label>
+                        <input type="number" id="predictHours" value="24" min="1" max="168">
+                    </div>
+                </div>
+                <button class="btn btn-gradient" onclick="predictFuture()">🔮 Predict Future Trend</button>
+            </div>
+            
+            <div id="scenarioTab" class="tab-content">
+                <input type="text" id="scenarioName" placeholder="Scenario name (e.g., Increase watering schedule)">
+                <div class="form-grid grid-2">
+                    <input type="text" id="scenarioTemp" placeholder="Temperature Change (e.g., +5°C)">
+                    <input type="text" id="scenarioHumidity" placeholder="Humidity Change (e.g., +10%)">
+                    <input type="text" id="scenarioMoisture" placeholder="Moisture Change (e.g., -15%)">
+                    <input type="text" id="scenarioIrrigation" placeholder="Irrigation (e.g., 3x daily)">
+                </div>
+                <input type="text" id="scenarioDuration" placeholder="Duration (e.g., 7 days)">
+                <button class="btn btn-gradient" onclick="analyzeScenario()">🧪 Analyze Scenario</button>
+            </div>
+            
+            <div id="optimizeTab" class="tab-content">
+                <div class="optimize-info">
+                    <h4>🎯 AI-Powered Optimization</h4>
+                    <p>Get personalized recommendations to optimize your farm's performance based on historical data and current trends.</p>
+                    <ul class="feature-list">
+                        <li><span class="dot blue"></span> Water management efficiency</li>
+                        <li><span class="dot green"></span> Temperature control strategies</li>
+                        <li><span class="dot yellow"></span> Soil health optimization</li>
+                        <li><span class="dot purple"></span> Energy efficiency improvements</li>
+                    </ul>
+                </div>
+                <button class="btn btn-gradient" onclick="getOptimization()">⚡ Get Optimization Plan</button>
+            </div>
+            
+            <div id="aiResult" class="ai-result hidden"></div>
+        </div>
+
+        <!-- Alerts Panel -->
+        <div class="grid grid-2">
+            <div class="card">
+                <h3>🔔 Alerts & Notifications</h3>
+                <div class="telegram-status" id="telegramStatus">
+                    <div class="status-header">
+                        <span>💬</span>
+                        <strong>Telegram Bot Status</strong>
+                    </div>
+                    <div class="status-info">
+                        <div>Bot Status: <span id="botStatus">⚠ Not configured</span></div>
+                        <div>Subscribers: <span id="subscriberCount">0</span></div>
+                    </div>
+                    <div class="status-help">
+                        <strong>To subscribe:</strong>
+                        <ol>
+                            <li>Open Telegram and search for your bot</li>
+                            <li>Send <code>/start</code> to subscribe to alerts</li>
+                            <li>Use <code>/status</code> to get current readings</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>📊 Data Management</h3>
+                <div class="export-section">
+                    <button class="btn btn-secondary" onclick="exportData('json')">📥 Export JSON</button>
+                    <button class="btn btn-secondary" onclick="exportData('csv')">📥 Export CSV</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Smart Farm Dashboard - Powered by Flask & Socket.IO</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
